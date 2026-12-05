@@ -140,8 +140,9 @@ export async function collect(cfg) {
     })
   }
 
-  // Empty content is a valid state (fresh deploy): emit one blank home page.
-  if (!pages.length) {
+  // A site always needs a root page: emit a blank home page when content has
+  // no root index.md (empty content, or all notes living in subfolders).
+  if (!pages.some((p) => p.isHome)) {
     const name = String(cfg.siteName || "Publish")
     pages.push({
       rel: "index.md",
