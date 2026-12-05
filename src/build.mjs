@@ -67,6 +67,7 @@ export async function build(cfg) {
       result = { html: `<div class="el-p"><p>Build error: ${e.message}</p></div>`, headings: [], plainText: "" }
     }
     page.headings = result.headings
+    page.pageHeadingSlug = result.pageHeadingSlug
     page.plainText = result.plainText
     page.outlinks = result.outlinks || []
     page.previewHtml = result.previewHtml || ""

@@ -64,13 +64,24 @@ function buildNav(pages, current, rootRel) {
 
 function buildOutline(headings) {
   if (!headings.length) return ""
-  const items = headings
-    .map(
-      (h) =>
-        `<div class="tree-item"><div class="tree-item-self is-clickable" data-path="${escapeAttr(h.slug)}"><div class="tree-item-inner" style="padding-left:${(h.level - 1) * 12}px"><a class="internal-link" href="#${escapeAttr(h.slug)}">${escapeHtml(h.text)}</a></div></div></div>`,
-    )
-    .join("")
-  return `<div class="outline-view-outer node-insert-event"><div class="outline-view"><div class="tree-item"><div class="tree-item-self mod-root is-clickable" data-path=""><div class="tree-item-inner"></div></div><div class="tree-item-children">${items}</div></div></div></div>`
+  const root = { level: 0, children: [] }
+  const stack = [root]
+  for (const heading of headings) {
+    while (stack.at(-1).level >= heading.level) stack.pop()
+    const node = { ...heading, children: [] }
+    stack.at(-1).children.push(node)
+    stack.push(node)
+  }
+  function renderItems(items) {
+    return items.map(({ slug, text, children }) => {
+      const nested = children.length ? '<div class="tree-item-children">' + renderItems(children) + '</div>' : ""
+      return '<div class="tree-item"><div class="tree-item-self is-clickable" data-path="' + escapeAttr(slug) +
+        '"><div class="tree-item-inner"><a class="internal-link" href="#' + escapeAttr(encodeURIComponent(slug)) +
+        '">' + escapeHtml(text) + '</a></div></div>' + nested + '</div>'
+    }).join("")
+  }
+  return '<nav class="outline-view-outer node-insert-event" aria-label="本页内容"><div class="published-section-header">本页内容</div><div class="outline-view">' +
+    renderItems(root.children) + '</div></nav>'
 }
 
 export function renderPage(page, site, bodyHtml, cfg) {
@@ -82,8 +93,9 @@ export function renderPage(page, site, bodyHtml, cfg) {
     : String(page.frontmatter.cssclasses || "")
   const root = r
   const nav = buildNav(site.pages, page, r)
+  const titleAnchor = page.pageHeadingSlug == null ? "" : ` id="${escapeAttr(page.pageHeadingSlug)}"`
   const outline = cfg.showOutline ? buildOutline(page.headings) : ""
-  const graphHtml = cfg.showGraph ? GRAPH_HTML : ""
+  const graphHtml = cfg.showGraph ? "<div class=\"publish-right-toolbar\"><div class=\"site-body-left-column-site-theme-toggle publish-graph-theme\"><span class=\"option mod-dark\" aria-hidden=\"true\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\"><path d=\"M20.1 15.2A8.8 8.8 0 0 1 8.8 3.9 8.8 8.8 0 1 0 20.1 15.2Z\"/></svg></span><button type=\"button\" class=\"checkbox-container publish-theme-toggle\" role=\"switch\" aria-label=\"深色模式\" aria-checked=\"false\"></button><span class=\"option mod-light\" aria-hidden=\"true\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\"><circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5\"/></svg></span></div></div>" + GRAPH_HTML : ""
   const scripts = [
     `<script src="${r}data/search.js${v}"></script>`,
     cfg.hoverPreview ? `<script src="${r}data/previews.js${v}"></script>` : "",
@@ -111,7 +123,7 @@ export function renderPage(page, site, bodyHtml, cfg) {
 </head>
 <body class="styled-scrollbars ${theme}">
 <script>try{var t=localStorage.getItem("publish-theme");if(t==="dark"||t==="light"){document.body.className=document.body.className.replace(/theme-(dark|light)/,"theme-"+t)}}catch(e){}</script>
-<div class="published-container print is-readable-line-width has-navigation has-outline${cfg.showGraph ? " has-graph" : ""}" style=""><div class="site-body"><div class="site-body-left-column"><div class="site-body-left-column-inner"><a class="site-body-left-column-site-name" href="${escapeAttr(root)}">${escapeHtml(cfg.siteName)}</a><div class="site-body-left-column-site-theme-toggle"><div class="checkbox-container"></div></div><div class="search-view-outer"><div class="search-view-container"><span class="published-search-icon">${UI.search || ""}</span><input class="search-bar" tabindex="0" type="text" placeholder="搜索页面或标题..." autocomplete="off"></div></div><div class="nav-view-outer"><div class="nav-view">${nav}</div></div></div></div><div class="site-body-center-column"><div class="site-header">${UI.menu || ""}<a class="site-header-text" href="${escapeAttr(root)}">${escapeHtml(cfg.siteName)}</a></div><div class="render-container"><div class="render-container-inner"><div class="publish-renderer"><div class="markdown-preview-view markdown-rendered node-insert-event ${escapeAttr(cssclasses)}" tabindex="-1"><div class="markdown-preview-sizer markdown-preview-section"><div class="markdown-preview-pusher"></div><div class="mod-header mod-ui"><h1 class="page-header">${escapeHtml(page.title)}</h1></div>${fm}${bodyHtml}<div class="mod-footer mod-ui"></div></div></div></div><div class="not-found-container" style="display: none;"><div class="not-found-image"></div><div class="not-found-title">Not found</div><div class="not-found-description"></div></div></div><div class="site-body-right-column"><div class="site-body-right-column-inner">${graphHtml}${outline}</div></div><div class="site-footer"></div></div><div class="nav-backdrop"></div></div>
+<div class="published-container print is-readable-line-width has-navigation has-outline${cfg.showGraph ? " has-graph" : ""}" style=""><div class="site-body"><div class="site-body-left-column"><div class="site-body-left-column-inner"><a class="site-body-left-column-site-name" href="${escapeAttr(root)}">${escapeHtml(cfg.siteName)}</a><div class="site-body-left-column-site-theme-toggle publish-sidebar-theme"><button type="button" class="checkbox-container publish-theme-toggle" role="switch" aria-label="深色模式" aria-checked="false"></button></div><div class="search-view-outer"><div class="search-view-container"><span class="published-search-icon">${UI.search || ""}</span><input class="search-bar" type="text" role="combobox" aria-label="搜索页面或标题" aria-autocomplete="list" aria-expanded="false" aria-controls="publish-search-results" placeholder="搜索页面或标题…" autocomplete="off"><button type="button" class="publish-search-clear" aria-label="清空搜索" hidden>×</button></div></div><div class="nav-view-outer"><div class="nav-view">${nav}</div></div></div></div><div class="site-body-center-column"><div class="site-header">${UI.menu || ""}<a class="site-header-text" href="${escapeAttr(root)}">${escapeHtml(cfg.siteName)}</a></div><div class="render-container"><div class="render-container-inner"><div class="publish-renderer"><div class="markdown-preview-view markdown-rendered node-insert-event ${escapeAttr(cssclasses)}" tabindex="-1"><div class="markdown-preview-sizer markdown-preview-section"><div class="markdown-preview-pusher"></div><div class="mod-header mod-ui"><h1 class="page-header"${titleAnchor}>${escapeHtml(page.title)}</h1></div>${fm}${bodyHtml}<div class="mod-footer mod-ui"></div></div></div></div><div class="not-found-container" style="display: none;"><div class="not-found-image"></div><div class="not-found-title">Not found</div><div class="not-found-description"></div></div></div><div class="site-body-right-column"><div class="site-body-right-column-inner">${graphHtml}${outline}</div></div><div class="site-footer"></div></div><div class="nav-backdrop"></div></div>
 <script>window.__PB_ROOT__=${JSON.stringify(r)};window.__PB_PAGE__=${JSON.stringify(page.permalink)};</script>
 ${scripts}
 </body>

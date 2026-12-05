@@ -408,6 +408,7 @@ function rehypeObsidian(ctx) {
         child.tagName === "h1" &&
         toText(child).trim() === ctx.page.title
       ) {
+        ctx.pageHeadingSlug = child.properties.id
         skippedLeadingH1 = true
         continue
       }
@@ -447,5 +448,5 @@ export function compilePage(page, site) {
   // Hover preview shows the complete rendered page body (scrollable), not a
   // truncated excerpt, so every section of the target note is reachable.
   const previewHtml = html
-  return { html, headings: ctx.headings, plainText, previewHtml, outlinks: [...ctx.outlinks] }
+  return { html, headings: ctx.headings, pageHeadingSlug: ctx.pageHeadingSlug, plainText, previewHtml, outlinks: [...ctx.outlinks] }
 }

@@ -28,11 +28,15 @@
 
   /* ---------------- theme ---------------- */
   var body = document.body
-  var toggle = $(".site-body-left-column-site-theme-toggle .checkbox-container")
+  var toggles = $$(".publish-theme-toggle")
   function applyTheme(theme) {
     body.classList.toggle("theme-dark", theme === "dark")
     body.classList.toggle("theme-light", theme !== "dark")
-    if (toggle) toggle.classList.toggle("is-enabled", theme === "dark")
+    toggles.forEach(function (toggle) {
+      toggle.parentElement.classList.toggle("is-dark", theme === "dark")
+      toggle.classList.toggle("is-enabled", theme === "dark")
+      toggle.setAttribute("aria-checked", String(theme === "dark"))
+    })
     try { localStorage.setItem("publish-theme", theme) } catch (e) {}
     // Canvas graph colours are sampled from CSS at mount time; resample on toggle.
     ;(window.__GRAPHS__ || []).forEach(function (g) {
@@ -43,11 +47,11 @@
   var saved = null
   try { saved = localStorage.getItem("publish-theme") } catch (e) {}
   applyTheme(saved || (body.classList.contains("theme-dark") ? "dark" : "light"))
-  if (toggle) {
+  toggles.forEach(function (toggle) {
     toggle.addEventListener("click", function () {
       applyTheme(body.classList.contains("theme-dark") ? "light" : "dark")
     })
-  }
+  })
 
   /* ---------------- navigation tree ---------------- */
   $$(".tree-item").forEach(function (item) {
@@ -113,6 +117,7 @@
 
   /* ---------------- search ---------------- */
   var input = $(".search-bar")
+  var clearSearch = $(".publish-search-clear")
   var results = null
   var selected = 0
 
@@ -141,97 +146,106 @@
   }
 
   function highlight(text, q) {
-    var out = esc(text)
-    q.split(/\s+/).filter(Boolean).forEach(function (w) {
-      if (!w) return
-      var re = new RegExp("(" + w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ")", "gi")
-      out = out.replace(re, "<mark>$1</mark>")
-    })
-    return out
+    var terms = q.split(/\s+/).sort(function (a, b) { return b.length - a.length })
+    var pattern = terms.map(function (term) { return term.replace(/[.*+?$^{}()|[\]\\]/g, "\\$&") }).join("|")
+    var re = new RegExp(pattern, "gi")
+    var out = "", start = 0, match
+    while ((match = re.exec(text))) {
+      out += esc(text.slice(start, match.index)) + "<mark>" + esc(match[0]) + "</mark>"
+      start = match.index + match[0].length
+    }
+    return out + esc(text.slice(start))
   }
 
-  function snippet(item, q) {
-    var raw = item.body || item.description || ""
-    var lower = raw.toLowerCase()
-    var first = q.split(/\s+/).filter(Boolean)[0] || ""
-    var at = lower.indexOf(first)
-    var start = at >= 0 ? Math.max(0, at - 40) : 0
-    var text = raw.slice(start, start + 130).trim()
-    if (start > 0) text = "…" + text
-    if (start + 130 < raw.length) text = text + "…"
-    return text
+  function close() {
+    if (!results) return
+    results.remove()
+    results = null
+    input.setAttribute("aria-expanded", "false")
+    input.removeAttribute("aria-activedescendant")
   }
-
-  function close() { if (results) { results.remove(); results = null } }
 
   function position() {
     if (!results || !input) return
     var r = input.getBoundingClientRect()
-    results.style.left = Math.round(r.left + window.scrollX) + "px"
-    results.style.top = Math.round(r.bottom + window.scrollY + 5) + "px"
-    results.style.width = Math.min(400, window.innerWidth - r.left - 12) + "px"
+    if (r.right <= 0 || r.left >= window.innerWidth || r.bottom <= 0) { close(); return }
+    var width = Math.min(330, window.innerWidth - 24)
+    results.style.left = Math.max(12, Math.min(r.left, window.innerWidth - width - 12)) + "px"
+    results.style.top = (r.bottom + 4) + "px"
+    results.style.width = width + "px"
+    results.style.maxHeight = Math.max(0, Math.min(600, window.innerHeight - r.bottom - 16)) + "px"
   }
 
-  function markSelected() {
+  function markSelected(scroll) {
     if (!results) return
-    $$(".suggestion-item", results).forEach(function (n, i) {
+    var items = results.querySelectorAll(".suggestion-item")
+    items.forEach(function (n, i) {
       n.classList.toggle("is-selected", i === selected)
+      n.setAttribute("aria-selected", String(i === selected))
     })
+    var current = items[selected]
+    if (current) {
+      input.setAttribute("aria-activedescendant", current.id)
+      if (scroll) current.scrollIntoView({ block: "nearest" })
+    }
   }
 
   function render() {
     var q = (input.value || "").trim().toLowerCase()
-    close()
-    if (!q) return
+    clearSearch.hidden = !input.value
+    if (!q) { close(); return }
     var matches = DATA.map(function (it) { return { it: it, s: score(it, q) } })
       .filter(function (x) { return x.s > 0 })
       .sort(function (a, b) { return b.s - a.s })
       .slice(0, 9)
 
-    var html = ""
-    if (!matches.length) {
-      html = '<div class="suggestion-empty">没有找到结果</div>' +
-        '<div class="suggestion-local-note">Publish 本地静态索引 · ' + DATA.length + " 篇</div>"
-    } else {
-      matches.forEach(function (m, i) {
+    var html = '<div class="suggestion-empty" role="status">没有找到结果</div>'
+    if (matches.length) {
+      html = matches.map(function (m, i) {
         var it = m.it
-        html += '<div class="suggestion-item mod-complex' + (i === selected ? " is-selected" : "") +
-          '" data-href="' + esc(href(it)) + '">'
-        html += '<div class="suggestion-content"><div class="suggestion-title">' + highlight(it.title, q) + "</div>"
-        if (i === 0) html += '<div class="suggestion-detail">' + esc(snippet(it, q)) + "</div>"
-        html += '<div class="suggestion-note">' + esc(it.permalink === "/" ? "/" : it.permalink) + "</div></div>"
-        html += '<div class="suggestion-aux"></div></div>'
-      })
-      html += '<div class="suggestion-empty" style="display:none">Searching…</div>' +
-        '<div class="suggestion-local-note">Publish 本地静态索引 · ' + DATA.length + " 篇</div>"
+        return '<div class="suggestion-item mod-complex" role="option" id="publish-search-option-' + i +
+          '" data-href="' + esc(href(it)) + '"><div class="suggestion-content"><div class="suggestion-title">' +
+          highlight(it.title || "", q) + '</div><div class="suggestion-note">' +
+          esc(it.permalink === "/" ? "/" : it.permalink) + '</div></div></div>'
+      }).join("")
     }
 
-    results = document.createElement("div")
-    results.className = "search-results"
+    if (!results) {
+      results = document.createElement("div")
+      results.id = "publish-search-results"
+      results.className = "search-results publish-search-results"
+      results.setAttribute("role", "listbox")
+      results.setAttribute("aria-label", "搜索结果")
+      document.body.appendChild(results)
+      input.setAttribute("aria-expanded", "true")
+    }
     results.innerHTML = html
-    document.body.appendChild(results)
+    results.scrollTop = 0
+    input.removeAttribute("aria-activedescendant")
 
-    $$(".suggestion-item", results).forEach(function (el, i) {
-      el.addEventListener("mousedown", function (e) {
-        e.preventDefault()
-        go(el.getAttribute("data-href"))
-      })
-      el.addEventListener("mouseenter", function () {
-        selected = i
-        markSelected()
-      })
+    results.querySelectorAll(".suggestion-item").forEach(function (el, i) {
+      el.addEventListener("mousedown", function (e) { e.preventDefault() })
+      el.addEventListener("click", function () { go(el.getAttribute("data-href")) })
+      el.addEventListener("mouseenter", function () { selected = i; markSelected() })
     })
+    markSelected()
     position()
   }
 
   if (input) {
     input.addEventListener("input", function () { selected = 0; render() })
-    input.addEventListener("focus", render)
+    input.addEventListener("focus", function () { selected = 0; render() })
+    input.addEventListener("focusout", function (e) { if (e.relatedTarget && e.relatedTarget !== clearSearch) close() })
+    clearSearch.addEventListener("click", function () {
+      input.value = ""
+      input.focus()
+      render()
+    })
     input.addEventListener("keydown", function (e) {
-      if (!results) return
+      if (!results || e.isComposing || e.keyCode === 229) return
       var items = $$(".suggestion-item", results)
-      if (e.key === "ArrowDown") { e.preventDefault(); selected = Math.min(items.length - 1, selected + 1); markSelected() }
-      else if (e.key === "ArrowUp") { e.preventDefault(); selected = Math.max(0, selected - 1); markSelected() }
+      if (e.key === "ArrowDown" && items.length) { e.preventDefault(); selected = Math.min(items.length - 1, selected + 1); markSelected(true) }
+      else if (e.key === "ArrowUp" && items.length) { e.preventDefault(); selected = Math.max(0, selected - 1); markSelected(true) }
       else if (e.key === "Escape") { close(); input.blur() }
       else if (e.key === "Enter" && items[selected]) { go(items[selected].getAttribute("data-href")) }
     })
@@ -239,6 +253,7 @@
       if (results && e.target && !results.contains(e.target) && e.target !== input) close()
     })
     window.addEventListener("resize", position)
+    window.addEventListener("scroll", position, true)
   }
 
   /* ---------------- SPA navigation ----------------
@@ -297,6 +312,59 @@
     try { window.scrollTo(0, 0) } catch (e) {}
   }
 
+  function fragmentTarget() {
+    try { return document.getElementById(decodeURIComponent(location.hash.slice(1))) }
+    catch (e) { return null }
+  }
+
+  var outlineFrame = null
+  function syncOutline() {
+    outlineFrame = null
+    var rows = $$(".outline-view .tree-item-self[data-path]")
+    if (!rows.length) return
+    var headings = rows.map(function (row) { return document.getElementById(row.getAttribute("data-path")) })
+    var article = $(".site-body-center-column")
+    var threshold = Math.max(0, article.getBoundingClientRect().top) + 80
+    var active = -1
+    headings.forEach(function (heading, i) {
+      if (heading && heading.getBoundingClientRect().top <= threshold) active = i
+    })
+    var target = fragmentTarget()
+    var hashIndex = headings.indexOf(target)
+    if (target && hashIndex >= 0) {
+      var top = target.getBoundingClientRect().top
+      if (top >= -1 && top < window.innerHeight) active = hashIndex
+    }
+    rows.forEach(function (row, i) {
+      row.classList.toggle("mod-active", i === active)
+      var link = row.querySelector("a")
+      if (i === active) link.setAttribute("aria-current", "location")
+      else link.removeAttribute("aria-current")
+    })
+  }
+
+  function queueOutline() {
+    if (outlineFrame == null) outlineFrame = requestAnimationFrame(syncOutline)
+  }
+
+  window.addEventListener("scroll", function (e) {
+    if (e.target === document || e.target.closest?.(".site-body-center-column")) queueOutline()
+  }, true)
+  document.addEventListener("click", function (e) {
+    var link = e.target.closest?.(".outline-view a[href]")
+    if (!link || e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return
+    $$(".outline-view .tree-item-self").forEach(function (row) {
+      var rowLink = row.querySelector("a")
+      row.classList.toggle("mod-active", rowLink === link)
+      if (rowLink === link) rowLink.setAttribute("aria-current", "location")
+      else rowLink.removeAttribute("aria-current")
+    })
+  })
+  window.addEventListener("hashchange", syncOutline)
+  window.addEventListener("resize", queueOutline)
+  syncOutline()
+
+  var pageURL = location.pathname + location.search
   var navigating = false
   async function navigate(url, push) {
     if (navigating) return
@@ -362,7 +430,11 @@
     $$(".popover.hover-popover").forEach(function (p) { p.remove() })
     close()
     if (push) { try { history.pushState({ pb: true }, "", url) } catch (e) {} }
+    pageURL = location.pathname + location.search
     resetScroll()
+    var heading = fragmentTarget()
+    if (heading) heading.scrollIntoView()
+    syncOutline()
     document.dispatchEvent(new CustomEvent("pb:navigate"))
     navigating = false
   }
@@ -384,6 +456,9 @@
       e.preventDefault()
       go(a.href)
     })
-    window.addEventListener("popstate", function () { navigate(location.href, false) })
+    window.addEventListener("popstate", function () {
+      if (pageURL !== location.pathname + location.search) navigate(location.href, false)
+      else queueOutline()
+    })
   }
 })()

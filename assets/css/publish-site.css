@@ -50,14 +50,49 @@ mark[data-highlight] {
 .clickable-icon svg,
 .published-search-icon svg { display: block; }
 
-/* Search suggestion panel is appended to <body> and absolutely positioned,
-   exactly like the reference site's own search. */
-.search-results { z-index: 400; }
-.suggestion-item { cursor: pointer; }
-.suggestion-item mark { background: transparent; color: var(--text-accent); font-weight: 600; }
-
-.suggestion-note { opacity: 0.7; }
-.suggestion-local-note { opacity: 0.7; }
+/* Sidebar search */
+.search-view-container { position: relative; }
+.search-view-container .search-bar {
+  width: 100%;
+  height: 32px;
+  padding: 4px 32px 4px 30px;
+  font-size: 16px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  background: var(--background-secondary);
+}
+.search-view-container .search-bar:focus {
+  border-color: var(--text-accent);
+  box-shadow: none;
+}
+.publish-search-clear {
+  position: absolute;
+  inset: 4px 4px 4px auto;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  color: var(--text-muted);
+  background: transparent;
+  box-shadow: none;
+  font-size: 18px;
+}
+.publish-search-clear[hidden] { display: none; }
+.search-results.publish-search-results {
+  position: fixed;
+  z-index: 400;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 5px;
+  border-radius: 8px;
+  background: var(--background-primary);
+}
+.publish-search-results .suggestion-item { cursor: pointer; padding: 6px 10px; }
+.publish-search-results .suggestion-note { color: var(--text-muted); overflow-wrap: anywhere; }
+.publish-search-results mark { background: transparent; color: var(--text-accent); font-weight: 600; }
+@media (prefers-reduced-motion: no-preference) {
+  .publish-search-results { animation: publish-search-open 110ms ease-out; }
+}
+@keyframes publish-search-open { from { opacity: 0; transform: translateY(-3px); } }
 
 /* Keep the generated page header from doubling up with body headings. */
 .mod-header .page-header { margin-bottom: 0.4em; }
@@ -71,13 +106,31 @@ mark[data-highlight] {
   background: var(--background-primary-alt);
 }
 
-.outline-view-outer { padding: 8px 0; }
-
 /* ---- right-column graph (Obsidian Publish .graph-view-* styles) ---- */
 .published-container.has-graph .graph-view-outer { display: block; }
 .site-body-right-column-inner .graph-view-container { width: 100%; }
 .modal-container.graph-modal { position: fixed; z-index: 1000; }
 .modal-container.graph-modal .modal-bg { opacity: 1 !important; }
+.graph-icon:is(.graph-expand, .graph-global) { width: 20px; height: 24px; padding: 0; background: transparent; border: 0; box-shadow: none; }
+.publish-right-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  min-height: 26px;
+  margin: 32px 0 8px;
+}
+.site-body-left-column-site-theme-toggle.publish-graph-theme { margin: 0; padding: 0; }
+.site-body-left-column-site-theme-toggle .publish-theme-toggle::after { top: 0; }
+.publish-theme-toggle { padding: 0; border: 0; }
+@media (min-width: 1000.01px) {
+  .has-graph:not(.has-not-found) .publish-sidebar-theme { display: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .graph-modal .mod-expanded { animation: graph-panel-open 160ms ease-out; }
+  .graph-modal .modal-bg { animation: graph-backdrop-open 160ms ease-out; }
+}
+@keyframes graph-panel-open { from { opacity: 0; scale: 0.98; } }
+@keyframes graph-backdrop-open { from { background-color: transparent; } }
 
 /* ---- link hover preview ----
    app.css hides .popover with display:none!important (static replica had no
@@ -104,9 +157,6 @@ mark[data-highlight] {
   .popover.hover-popover { display: none !important; }
 }
 
-/* Graph section header (scraped CSS hid it; restore the reference layout). */
-.graph-view-outer > .published-section-header { display: flex; align-items: center; gap: 6px; }
-.graph-view-outer .published-section-header-icon { display: inline-flex; align-items: center; }
 .callout-title-inner > p { display: inline; margin: 0; }
 
 /* ---- collapse: scraped CSS only rotates the arrows, hide the content too ---- */
