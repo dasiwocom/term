@@ -1,0 +1,114 @@
+/* Publish additions. app.css / publish.css above are the untouched
+   Obsidian Publish stylesheets; this file only fills in the few gaps. */
+
+.tree-item-inner > a.internal-link,
+.outline-view .tree-item-inner > a.internal-link {
+  color: inherit;
+  text-decoration: none;
+  display: block;
+  width: 100%;
+}
+.tree-item-inner > a.internal-link:hover {
+  color: var(--text-accent, inherit);
+  text-decoration: none;
+}
+.tree-item-self.is-clickable { cursor: pointer; }
+
+a.internal-link.is-unresolved { opacity: 0.5; }
+
+mark[data-highlight] {
+  background-color: var(--text-highlight-bg, rgba(255, 235, 0, 0.45));
+  color: inherit;
+  border-radius: 2px;
+  padding: 0 1px;
+}
+.theme-dark mark[data-highlight] {
+  --text-highlight-bg: rgba(255, 220, 0, 0.28);
+}
+
+/* Callout icons and heading controls share the same 24px lucide SVGs. */
+.callout-icon svg,
+.heading-collapse-indicator svg,
+.callout-fold svg,
+.clickable-icon svg,
+.published-search-icon svg { display: block; }
+
+/* Search suggestion panel is appended to <body> and absolutely positioned,
+   exactly like the reference site's own search. */
+.search-results { z-index: 400; }
+.suggestion-item { cursor: pointer; }
+.suggestion-item mark { background: transparent; color: var(--text-accent); font-weight: 600; }
+
+.suggestion-note { opacity: 0.7; }
+.suggestion-local-note { opacity: 0.7; }
+
+/* Keep the generated page header from doubling up with body headings. */
+.mod-header .page-header { margin-bottom: 0.4em; }
+
+/* Inline embed cards (non-image ![[note]] embeds). */
+.internal-embed.markdown-embed.inline-embed {
+  display: inline-block;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  padding: 1px 8px;
+  background: var(--background-primary-alt);
+}
+
+.outline-view-outer { padding: 8px 0; }
+
+/* ---- right-column graph (Obsidian Publish .graph-view-* styles) ---- */
+.published-container.has-graph .graph-view-outer { display: block; }
+.site-body-right-column-inner .graph-view-container { width: 100%; }
+.modal-container.graph-modal { position: fixed; z-index: 1000; }
+.modal-container.graph-modal .modal-bg { opacity: 1 !important; }
+
+/* ---- link hover preview ----
+   app.css hides .popover with display:none!important (static replica had no
+   preview). Re-enable it with a more specific selector. */
+.popover.hover-popover {
+  --popover-width: 450px;
+  --popover-height: 400px;
+  --file-margins: 18px 22px;
+  display: flex !important;
+  position: fixed;
+  flex-direction: column;
+  width: var(--popover-width);
+  max-width: min(450px, 90vw);
+  max-height: var(--popover-height);
+  overflow: hidden;
+  z-index: var(--layer-popover, 400);
+  pointer-events: auto;
+}
+.popover.hover-popover > * { width: 100%; }
+.popover.hover-popover .markdown-embed { max-height: 400px; overflow: auto; }
+.popover.hover-popover .mod-header .page-header { margin: 0 0 0.5em; font-size: 1.25em; }
+.popover.hover-popover .el-p > p { margin: 0.35em 0; }
+@media (max-width: 750px) {
+  .popover.hover-popover { display: none !important; }
+}
+
+/* Graph section header (scraped CSS hid it; restore the reference layout). */
+.graph-view-outer > .published-section-header { display: flex; align-items: center; gap: 6px; }
+.graph-view-outer .published-section-header-icon { display: inline-flex; align-items: center; }
+.callout-title-inner > p { display: inline; margin: 0; }
+
+/* ---- collapse: scraped CSS only rotates the arrows, hide the content too ---- */
+.tree-item.is-collapsed > .tree-item-children { display: none; }
+.callout.is-collapsed > .callout-content { display: none; }
+
+/* ---- site name: image lockup removed, real text at reference size ---- */
+.site-header-text {
+  display: block !important;
+  flex: 1 0 0;
+  order: 1;
+  font-size: 22px;
+  line-height: 1.2;
+  color: var(--site-name-color);
+  font-weight: var(--site-name-weight);
+  text-decoration: none;
+}
+.site-header .clickable-icon { order: 2; margin-left: auto; margin-right: 4px; }
+
+/* ---- hover preview: independent scrolling, no page freeze ---- */
+.popover.hover-popover .markdown-embed { overscroll-behavior: auto; scrollbar-width: thin; }
+.popover.hover-popover .markdown-preview-sizer { padding-bottom: 8px; }
