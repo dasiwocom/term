@@ -8,8 +8,11 @@
   display: block;
   width: 100%;
 }
+/* Nav / outline links keep the row colour on hover. The reference site only
+   brightens the collapse-arrow svg (measured on thesaurus), so a purple link
+   flash here reads as the tree "jumping around". */
 .tree-item-inner > a.internal-link:hover {
-  color: var(--text-accent, inherit);
+  color: inherit;
   text-decoration: none;
 }
 .tree-item-self.is-clickable { cursor: pointer; }
@@ -124,10 +127,12 @@ mark[data-highlight] {
 
 /* ---- folder nav: arrow expands, folder name opens its index page ---- */
 .tree-item-self.mod-collapsible > .tree-item-inner > a.internal-link { display: block; color: inherit; text-decoration: none; }
-.tree-item-self.mod-collapsible > .tree-item-inner > a.internal-link:hover { color: var(--text-accent, var(--text-normal)); text-decoration: none; }
+.tree-item-self.mod-collapsible > .tree-item-inner > a.internal-link:hover { color: inherit; text-decoration: none; }
 .tree-item-self.mod-collapsible > .tree-item-inner > span { display: block; }
 
 /* Quartz-style: folder rows never show the selected/hover pill; only file rows do. */
+/* Always-on (not hover-only) so the row geometry can never change on hover. */
+.nav-view-outer .tree-item-self.mod-collapsible,
 .nav-view-outer .tree-item-self.mod-collapsible:hover,
 .nav-view-outer .tree-item-self.mod-collapsible.mod-active,
 .nav-view-outer .tree-item-self.mod-collapsible.mod-active:hover {
