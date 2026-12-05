@@ -232,18 +232,17 @@ img[src$="#outline"] {
 .nav-view-outer {
   padding-inline-end: 18px;
 }
+/* Folder tree follows the stock Obsidian Publish rules in app.css:
+   every file row carries its own 1px indentation guide, nested folders
+   step in by 18px, and the third level adds an extra guide line.
+   Measured against https://publish.obsidian.md/thesaurus/ (app.css). */
 .nav-view-outer .tree-item-children .tree-item-children {
-  padding-left: 4px;
-  border-left: 1px solid var(--background-modifier-border);
+  padding-left: 18px;
 }
-.nav-view-outer .tree-item-self:hover:not(.mod-collapsible):not(.mod-active),
-.nav-view-outer .tree-item-self:not(.mod-collapsible) {
-  border-left: none;
-}
-.nav-view-outer .tree-item-self.mod-active {
-  border-radius: var(--radius-m);
-  corner-shape: var(--corner-shape);
-  background-color: var(--background-modifier-hover);
+.nav-view-outer .tree-item-children .tree-item-children .tree-item-children {
+  padding-left: 18px;
+  margin-left: -1px;
+  border-left: 1px solid var(--nav-item-border-color);
 }
 
 .list-cards {

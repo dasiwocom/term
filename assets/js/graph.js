@@ -15,6 +15,8 @@
   /* ---------- graph data: full adjacency + local graph (Ph equivalent) ---------- */
   var allNodes = G.nodes || {};
   var allLinks = G.links || [];
+  // Every note is a node, including notes with no wikilinks at all.
+  var noLinks = allLinks.length === 0;
   var positions = G.positions || {};
   var globalPositions = G.globalPositions || {};
   var pagePositions = G.pagePositions || {};
@@ -49,13 +51,20 @@
   function localSeeds(ids, center) {
     var exact = pagePositions[center], out = {}, i;
     if (exact) {
-      var complete = true;
+      // Keep the captured compact cluster for linked neighbours and put the
+      // isolated notes on an outer ring, instead of discarding the whole
+      // local layout when pagePositions lacks those isolated ids.
+      var missing = [];
       for (i = 0; i < ids.length; i++) {
         if (exact[ids[i]]) out[ids[i]] = exact[ids[i]];
-        else { complete = false; break; }
+        else missing.push(ids[i]);
       }
-      if (complete) return out;
-      out = {};
+      missing.forEach(function (id, k) {
+        var ang = -Math.PI / 2 + k * 2.399963;
+        var rad = 150 + Math.sqrt(k) * 55;
+        out[id] = [Math.cos(ang) * rad, Math.sin(ang) * rad];
+      });
+      return out;
     }
     var gp = normalizedGlobal(), pts = [], minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
     ids.forEach(function (id) {
@@ -100,6 +109,11 @@
     var added = true;
     // jump 1: neighbours from global adjacency
     Object.keys(adj[center] || {}).forEach(function (n) { if (hasNode(n)) res[n] = 1; });
+    // Isolated notes (no links in either direction) are still nodes, shown
+    // as small background dots instead of being filtered out entirely.
+    Object.keys(allNodes).forEach(function (id) {
+      if (!adj[id] || !Object.keys(adj[id]).length) res[id] = 1;
+    });
     return res;
   }
 
@@ -107,13 +121,20 @@
     var center = currentId();
     var keep;
     var weights = {};
+    var wide = false;
     if (mode === 'global') {
       keep = {};
       Object.keys(allNodes).forEach(function (k) { keep[k] = 1; weights[k] = (adj[k] ? Object.keys(adj[k]).length : 0); });
     } else {
       keep = localGraph(center);
+      // A vault with no links at all needs the stable whole-vault layout;
+      // linked vaults keep their compact per-page cluster.
+      wide = noLinks;
       weights[center] = 30;
-      Object.keys(keep).forEach(function (k) { if (k !== center) weights[k] = 15; });
+      var near = adj[center] || {};
+      Object.keys(keep).forEach(function (k) {
+        if (k !== center) weights[k] = near[k] ? 15 : 4;
+      });
     }
     var ids = Object.keys(keep).filter(function (k) { return hasNode(k); });
     var edges = [];
@@ -121,7 +142,7 @@
       var e = allLinks[i];
       if (keep[e[0]] && keep[e[1]]) edges.push([e[0], e[1]]);
     }
-    return { ids: ids, edges: edges, weights: weights, center: center, mode: mode };
+    return { ids: ids, edges: edges, weights: weights, center: center, mode: mode, wide: wide };
   }
 
   /* ---------- label ---------- */
@@ -276,7 +297,8 @@
     var data = buildData(this.mode);
     if (!data.ids.length) { this.nodes = []; this.links = []; return; }
     this.center = data.center;
-    var isGlobalSeeded = this.mode === 'global' && Object.keys(globalPositions).length > 0;
+    this.noLinks = noLinks;
+    var isGlobalSeeded = (this.mode === 'global' || data.wide) && Object.keys(globalPositions).length > 0;
     var seeds = isGlobalSeeded ? normalizedGlobal() : localSeeds(data.ids, data.center);
     this.nodes = data.ids.map(function (id, i) {
       var xy = seeds[id] || (Array.isArray(allNodes[id]) ? allNodes[id] : null);
@@ -335,17 +357,43 @@
       // ~19px and neighbours ~13px, a touch larger than the flat old cap.
       this.nodeSizeMult = 0.8; this.fontScale = 1.05;
     }
+    // In a crowded panel only the current note and its neighbours keep a
+    // label; isolated dots are named by the hover tooltip.
+    this.labelIds = null;
+    if (data.ids.length > 12) {
+      this.labelIds = {};
+      this.labelIds[data.center] = 1;
+      Object.keys(adj[data.center] || {}).forEach(function (k) { self.labelIds[k] = 1; });
+    }
+    if (data.wide) {
+      this.nodeSizeMult = 1.2;
+      this.fontScale = 0.85;
+    }
     this.readColors();
     if (resets !== false) {
       this.scale = 1; this.targetScale = 1;
       this.panX = this.w * this.dpr / 2; this.panY = this.h * this.dpr / 2;
       this._panned = true;
-      if (isGlobalSeeded) this.fitGlobal();
+      if (data.wide) this.fitPanel();
+      else if (isGlobalSeeded) this.fitGlobal();
       else if (this.mode === 'local') this.fitInline();
       else this.fit();
     }
     this.idleFrames = 0;
     this.wake();
+  };
+  GraphView.prototype.fitPanel = function () {
+    // Fit a link-free vault into the side panel without clipping either axis.
+    if (!this.nodes.length) return;
+    var minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    this.nodes.forEach(function (n) { minX = Math.min(minX, n.x); maxX = Math.max(maxX, n.x); minY = Math.min(minY, n.y); maxY = Math.max(maxY, n.y); });
+    var spanX = Math.max(1, maxX - minX), spanY = Math.max(1, maxY - minY);
+    var pad = 18 * this.dpr;
+    var s = Math.min((this.w * this.dpr - 2 * pad) / spanX, (this.h * this.dpr - 2 * pad) / spanY, 1.2);
+    s = Math.max(0.05, s);
+    this.targetScale = this.scale = s;
+    this.panX = (this.w * this.dpr) / 2 - ((minX + maxX) / 2) * s;
+    this.panY = (this.h * this.dpr) / 2 - ((minY + maxY) / 2) * s;
   };
   GraphView.prototype.fitInline = function () {
     // updateOptions() in the reference calls setScale(.5) for the inline graph.
@@ -519,6 +567,7 @@
     var cols = this.colors || { fill: { r: 130, g: 130, b: 130, a: 1 }, line: { r: 180, g: 180, b: 180, a: 1 }, text: { r: 60, g: 60, b: 60, a: 1 } };
     function rgba(c, a) { return 'rgba(' + Math.round(c.r) + ',' + Math.round(c.g) + ',' + Math.round(c.b) + ',' + (a == null ? c.a : a) + ')'; }
     var hi = this.getHighlightNode();
+    var dim = hi && !this.noLinks;
     var related = {};
     if (hi) {
       related[hi.id] = true;
@@ -544,7 +593,7 @@
       if ((sx < -pad && tx < -pad) || (sx > W + pad && tx > W + pad) ||
           (sy < -pad && ty < -pad) || (sy > H + pad && ty > H + pad)) continue;
       var isHi = hi && (s === hi || t === hi);
-      var alpha = hi ? (isHi ? 1 : 0.2) : 1;
+      var alpha = dim ? (isHi ? 1 : 0.2) : 1;
       var lineCol = (isHi && cols.lineHighlight) ? cols.lineHighlight : cols.line;
       ctx.strokeStyle = rgba(lineCol, alpha * lineCol.a * lineFade);
       ctx.beginPath();
@@ -557,6 +606,7 @@
       Math.min(1, Math.max(0.55, Math.log(Math.max(sc, 0.6)) / Math.log(2) + 1));
     ctx.font = (10 * (this.fontScale || 1)) + 'px ui-sans-serif, -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", Roboto, "Inter", "Microsoft YaHei Light", sans-serif';
     ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    var labelQueue = [];
     for (var j = 0; j < this.nodes.length; j++) {
       var n = this.nodes[j];
       var x = this.panX + n.x * sc, y = this.panY + n.y * sc;
@@ -565,7 +615,7 @@
       var isRel = !hi || related[n.id];
       var isHiNode = n === hi;
       var fill = isHiNode ? cols.fillHighlight : cols.fill;
-      var a = hi ? (isRel ? 1 : 0.2) : 1;
+      var a = dim ? (isRel ? 1 : 0.2) : 1;
       if (isHiNode && cols.circle) {
         ctx.strokeStyle = rgba(cols.circle, cols.circle.a);
         ctx.lineWidth = Math.max(1, 1 / sc);
@@ -573,20 +623,17 @@
       }
       ctx.fillStyle = rgba(fill, a * fill.a);
       ctx.beginPath(); ctx.arc(x, y, Math.max(1.5, size), 0, Math.PI * 2); ctx.fill();
-      var ta = textAlpha * (hi ? (isRel ? 1 : 0.2) : 1);
-      if (ta > 0.02) {
-        ctx.fillStyle = rgba(cols.text, ta * cols.text.a);
+      var ta = textAlpha * (dim ? (isRel ? 1 : 0.2) : 1);
+      if (ta > 0.02 && (this.labelIds == null || this.labelIds[n.id])) {
         // Reference pushes the label down while a node is highlighted.
-        ctx.fillText(n.label, x, y + size + 4 * nodeScale + (isHiNode ? 15 : 0));
+        labelQueue.push({ label: n.label, x: x, y: y + size + 4 * nodeScale + (isHiNode ? 15 : 0), a: ta });
       }
     }
-    // Project watermark
-    if (cols.text) {
-      ctx.font = '12px ui-sans-serif, -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", Roboto, "Inter", sans-serif';
-      ctx.textAlign = 'right'; ctx.textBaseline = 'bottom';
-      ctx.fillStyle = rgba(cols.text, 0.5 * cols.text.a);
-      ctx.fillText('Publish', this.canvas.width - 8, this.canvas.height - 6);
-    }
+    // Labels last, so a dot drawn later can never paint over the text.
+    labelQueue.forEach(function (t) {
+      ctx.fillStyle = rgba(cols.text, t.a * cols.text.a);
+      ctx.fillText(t.label, t.x, t.y);
+    });
   };
   GraphView.prototype.getHighlightNode = function () { return this.dragNode || this.hover; };
   GraphView.prototype.loop = function () {
