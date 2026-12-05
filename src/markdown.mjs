@@ -423,25 +423,6 @@ function rehypeObsidian(ctx) {
 
 /* ------------------------------------------------------------------ */
 
-function excerptHtml(tree) {
-  const blocks = tree.children || []
-  const picked = []
-  let len = 0
-  for (const b of blocks) {
-    const h = toHtml({ type: "root", children: [b] }, { allowDangerousHtml: true })
-    if (picked.length && len + h.length > 2600) break
-    picked.push(h)
-    len += h.length
-    if (len > 2600) break
-  }
-  let html = picked.join("")
-  if (html.length > 3000) {
-    const cut = html.lastIndexOf(">", 3000)
-    html = html.slice(0, cut + 1)
-  }
-  return html
-}
-
 export function compilePage(page, site) {
   const ctx = {
     ...site,
@@ -463,6 +444,8 @@ export function compilePage(page, site) {
   const tree = processor.runSync(processor.parse(page.body))
   const html = toHtml(tree, { allowDangerousHtml: true })
   const plainText = toText(tree).replace(/\s+/g, " ").trim()
-  const previewHtml = excerptHtml(tree)
+  // Hover preview shows the complete rendered page body (scrollable), not a
+  // truncated excerpt, so every section of the target note is reachable.
+  const previewHtml = html
   return { html, headings: ctx.headings, plainText, previewHtml, outlinks: [...ctx.outlinks] }
 }

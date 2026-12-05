@@ -67,7 +67,7 @@ mark[data-highlight] {
    preview). Re-enable it with a more specific selector. */
 .popover.hover-popover {
   --popover-width: 450px;
-  --popover-height: 400px;
+  --popover-height: min(60vh, 560px);
   --file-margins: 18px 22px;
   display: flex !important;
   position: fixed;
@@ -80,7 +80,7 @@ mark[data-highlight] {
   pointer-events: auto;
 }
 .popover.hover-popover > * { width: 100%; }
-.popover.hover-popover .markdown-embed { max-height: 400px; overflow: auto; }
+.popover.hover-popover .markdown-embed { max-height: var(--popover-height); overflow: auto; }
 .popover.hover-popover .mod-header .page-header { margin: 0 0 0.5em; font-size: 1.25em; }
 .popover.hover-popover .el-p > p { margin: 0.35em 0; }
 @media (max-width: 750px) {
