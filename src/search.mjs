@@ -4,7 +4,7 @@ import path from "node:path"
 export function writeSearch(cfg, pages) {
   const items = pages.map((p) => ({
     title: p.title,
-    url: p.outRel,
+    url: p.url,
     permalink: p.permalink,
     description: p.description,
     aliases: p.aliases,

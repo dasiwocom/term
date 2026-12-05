@@ -86,6 +86,36 @@ function serve() {
     })
 }
 
+// Rebuild automatically when markdown in content/ changes, so a live preview
+// picks up newly added notes without restarting the server.
+function watch() {
+  const contentAbs = path.resolve(ROOT, cfg.contentDir)
+  let timer = null
+  const rebuild = () => {
+    clearTimeout(timer)
+    timer = setTimeout(async () => {
+      try {
+        const r = await build(cfg)
+        console.log(`[publish] rebuilt ${r.pages} pages (${r.ms}ms)`)
+      } catch (e) {
+        console.error("[publish] rebuild failed:", e)
+      }
+    }, 400)
+  }
+  try {
+    fs.watch(contentAbs, { recursive: true }, (_evt, filename) => {
+      if (!filename) return
+      const segs = String(filename).split(/[\\/]/)
+      if (segs.some((s) => s.startsWith("."))) return // .obsidian, .gitkeep, ...
+      if (!/\.md$/i.test(filename)) return
+      rebuild()
+    })
+    console.log(`[publish] watching ${contentAbs} for .md changes`)
+  } catch (e) {
+    console.warn(`[publish] watch unavailable: ${e.message}`)
+  }
+}
+
 async function main() {
   if (cmd === "serve") {
     serve()
@@ -106,6 +136,7 @@ async function main() {
     result.warnings.forEach((w) => console.warn("  " + w))
   }
   if (opts.serve === true) serve()
+  if (opts.watch === true || opts.watch === "true") watch()
 }
 
 main().catch((e) => {

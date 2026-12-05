@@ -3,3 +3,4 @@ public/
 work/
 .DS_Store
 *.log
+.obsidian/

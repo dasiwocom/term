@@ -1,50 +1,64 @@
 import { escapeHtml, escapeAttr, UI } from "./util.mjs"
 import { GRAPH_HTML } from "./graph-template.mjs"
 
-const GROUP_NAMES = {
-  guide: "指南",
-  reference: "参考",
-  features: "功能",
-  docs: "文档",
-}
-const GROUP_ORDER = ["guide", "reference", "features"]
-
 function navItem(page, current, rootRel) {
   const active = page === current ? " mod-active" : ""
-  const href = rootRel + page.outRel
+  const href = rootRel + page.url
   return `<div class="tree-item"><div class="tree-item-self is-clickable${active}" data-path="${escapeAttr(page.permalink)}"><div class="tree-item-inner"><a class="internal-link" href="${escapeAttr(href)}">${escapeHtml(page.title)}</a></div></div></div>`
 }
 
-function navGroup(name, items, current, rootRel) {
-  const inner = items.map((p) => navItem(p, current, rootRel)).join("")
-  return `<div class="tree-item is-collapsed"><div class="tree-item-self mod-collapsible is-clickable" data-path="${escapeAttr(name)}"><div class="tree-item-icon collapse-icon is-collapsed">${UI.triangle || ""}</div><div class="tree-item-inner">${escapeHtml(GROUP_NAMES[name] || name)}</div></div><div class="tree-item-children">${inner}</div></div>`
+// Quartz-style folder node: the arrow toggles children, the name links to
+// <folder>/index.md. Without an index page the name stays plain text.
+function navFolder(name, indexPage, children, current, rootRel, pathKey) {
+  const active = indexPage && indexPage === current ? " mod-active" : ""
+  const label = indexPage
+    ? `<a class="internal-link" href="${escapeAttr(rootRel + indexPage.url)}">${escapeHtml(name)}</a>`
+    : `<span>${escapeHtml(name)}</span>`
+  return `<div class="tree-item is-collapsed"><div class="tree-item-self mod-collapsible is-clickable${active}" data-path="${escapeAttr(pathKey || name)}"><div class="tree-item-icon collapse-icon is-collapsed">${UI.triangle || ""}</div><div class="tree-item-inner">${label}</div></div><div class="tree-item-children">${children}</div></div>`
 }
 
+// Build the tree from filesystem folders, not from URL segments: index.md is
+// folded into its folder node instead of being emitted as a duplicate entry.
 function buildNav(pages, current, rootRel) {
-  const home = pages.find((p) => p.isHome)
-  const groups = new Map()
-  const loose = []
+  // content/index.md is the root home page, never a navigation entry (Quartz).
+  // A folder's index.md only supplies its display name + link target.
+  const root = { name: "", folders: new Map(), pages: [], index: null }
+  const nodeFor = (dir) => {
+    let node = root
+    const acc = []
+    for (const seg of dir.split("/").filter(Boolean)) {
+      acc.push(seg)
+      if (!node.folders.has(seg)) {
+        node.folders.set(seg, { name: seg, folders: new Map(), pages: [], index: null })
+      }
+      node = node.folders.get(seg)
+    }
+    return node
+  }
   for (const p of pages) {
     if (p.isHome) continue
-    const segs = p.permalink.split("/")
-    if (segs.length < 2) {
-      loose.push(p)
-      continue
-    }
-    const g = segs[0]
-    if (!groups.has(g)) groups.set(g, [])
-    groups.get(g).push(p)
+    const node = nodeFor(p.dir)
+    if (p.isFolderIndex) node.index = p
+    else node.pages.push(p)
   }
+
+  const renderNode = (node, parentPrefix) => {
+    // The index page's permalink already is the folder's full URL prefix.
+    const prefix = node.index
+      ? node.index.permalink
+      : parentPrefix
+        ? `${parentPrefix}/${node.name}`
+        : node.name
+    const kids = []
+    for (const [, child] of node.folders) kids.push(renderNode(child, prefix))
+    for (const p of node.pages) kids.push(navItem(p, current, rootRel))
+    const label = node.index ? node.index.title : node.name
+    return navFolder(label, node.index, kids.join(""), current, rootRel, prefix)
+  }
+
   const parts = []
-  if (home) parts.push(navItem(home, current, rootRel))
-  for (const g of GROUP_ORDER) {
-    if (groups.has(g)) {
-      parts.push(navGroup(g, groups.get(g), current, rootRel))
-      groups.delete(g)
-    }
-  }
-  for (const [g, items] of groups) parts.push(navGroup(g, items, current, rootRel))
-  for (const p of loose) parts.push(navItem(p, current, rootRel))
+  for (const [, child] of root.folders) parts.push(renderNode(child, ""))
+  for (const p of root.pages) parts.push(navItem(p, current, rootRel))
   return `<div class="tree-item"><div class="tree-item-self mod-root is-clickable" data-path=""><div class="tree-item-inner"></div></div><div class="tree-item-children">${parts.join("")}</div></div>`
 }
 
@@ -65,7 +79,7 @@ export function renderPage(page, site, bodyHtml, cfg) {
   const cssclasses = Array.isArray(page.frontmatter.cssclasses)
     ? page.frontmatter.cssclasses.join(" ")
     : String(page.frontmatter.cssclasses || "")
-  const root = r + "index.html"
+  const root = r
   const nav = buildNav(site.pages, page, r)
   const outline = cfg.showOutline ? buildOutline(page.headings) : ""
   const graphHtml = cfg.showGraph ? GRAPH_HTML : ""

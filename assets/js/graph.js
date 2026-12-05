@@ -85,7 +85,7 @@
 
   // current note id: match this page's permalink -> cache key
   function currentId() {
-    var cur = String(CURRENT || '/').replace(/^\/+|\/+$/g, '');
+    var cur = String(window.__PB_PAGE__ || CURRENT || '/').replace(/^\/+|\/+$/g, '');
     var keys = Object.keys(G.slugs || {});
     for (var i = 0; i < keys.length; i++) {
       if (String(G.slugs[keys[i]]).replace(/^\/+|\/+$/g, '') === cur) return keys[i];
@@ -129,11 +129,13 @@
     if (G.titles && G.titles[id]) return G.titles[id];
     return String(id).replace(/^.*\//, '').replace(/\.md$/, '');
   }
+  function pbRoot() { return window.__PB_ROOT__ || ROOT || './'; }
   function nodeHref(id) {
     var permalink = (G.slugs && G.slugs[id]) ? String(G.slugs[id]).replace(/^\/+|\/+$/g, '') : '';
     var isFile = location.protocol === 'file:';
-    if (!permalink) return isFile ? ROOT + 'index.html' : ROOT;
-    return ROOT + permalink + (isFile ? '/index.html' : '/');
+    var root = pbRoot();
+    if (!permalink) return isFile ? root + 'index.html' : root;
+    return root + permalink + (isFile ? '/index.html' : '/');
   }
   /* ---------- physics (d3-force equivalent, main thread) ---------- */
   // World units are scaled down from original (250/1000/60) so a ~19-node local graph
@@ -402,7 +404,7 @@
     this.panX = (this.w * this.dpr) / 2 - ((minX + maxX) / 2) * this.scale;
     this.panY = (this.h * this.dpr) / 2 - ((minY + maxY) / 2) * this.scale;
   };
-  GraphView.prototype.nodeSize = function (n) { return Math.max(8, Math.min(Math.sqrt((n.weight || 0) + 1) * 3, 30)); };
+  GraphView.prototype.nodeSize = function (n) { return Math.max(4, Math.min(Math.sqrt((n.weight || 0) + 1) * 2, 18)); };
   GraphView.prototype.world = function (clientX, clientY) {
     var r = this.canvas.getBoundingClientRect();
     var x = (clientX - r.left) * this.dpr, y = (clientY - r.top) * this.dpr;
@@ -457,7 +459,7 @@
     });
     window.addEventListener('mouseup', h.up = function (e) {
       if (self.dragNode) {
-        if (self._moved === false && self.dragNode.href) { location.href = self.dragNode.href; }
+        if (self._moved === false && self.dragNode.href) { var go = window.__PB_NAVIGATE__; if (go) go(self.dragNode.href); else location.href = self.dragNode.href; }
         self.dragNode.fx = null; self.dragNode.fy = null; self.dragNode = null;
         self.sim.alphaTarget = 0; c.style.cursor = 'grab';
       }
@@ -680,6 +682,13 @@
     modal.querySelector('.modal-bg').addEventListener('click', function (e) { if (e.button === 0) close(); });
     document.addEventListener('keydown', esc);
   }
+
+  window.__PB_GRAPH_SETPAGE__ = function () {
+    mounted.forEach(function (g) {
+      if (g.mode === 'local') g.setData('local', false);
+      else if (g.wake) g.wake();
+    });
+  };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount);
   else mount();

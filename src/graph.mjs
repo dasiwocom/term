@@ -19,7 +19,7 @@ export function writeGraph(cfg, pages) {
     titles[id] = p.title
     previews[p.permalink] = {
       title: p.title,
-      url: p.outRel,
+      url: p.url,
       html: p.previewHtml || "",
     }
   }

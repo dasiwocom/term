@@ -96,13 +96,14 @@ mark[data-highlight] {
 .tree-item.is-collapsed > .tree-item-children { display: none; }
 .callout.is-collapsed > .callout-content { display: none; }
 
-/* ---- site name: image lockup removed, real text at reference size ---- */
+/* ---- site name: image lockup removed, real text at reference size, left aligned ---- */
 .site-header-text {
   display: block !important;
   flex: 1 0 0;
   order: 1;
   font-size: 22px;
   line-height: 1.2;
+  text-align: left;
   color: var(--site-name-color);
   font-weight: var(--site-name-weight);
   text-decoration: none;
@@ -113,10 +114,27 @@ mark[data-highlight] {
   display: block !important;
   font-size: 22px;
   line-height: 1.2;
-  text-align: center;
+  text-align: left;
   padding: 6px 0 18px;
 }
 
 /* ---- hover preview: independent scrolling, no page freeze ---- */
 .popover.hover-popover .markdown-embed { overscroll-behavior: auto; scrollbar-width: thin; }
 .popover.hover-popover .markdown-preview-sizer { padding-bottom: 8px; }
+
+/* ---- folder nav: arrow expands, folder name opens its index page ---- */
+.tree-item-self.mod-collapsible > .tree-item-inner > a.internal-link { display: block; color: inherit; text-decoration: none; }
+.tree-item-self.mod-collapsible > .tree-item-inner > a.internal-link:hover { color: var(--text-accent, var(--text-normal)); text-decoration: none; }
+.tree-item-self.mod-collapsible > .tree-item-inner > span { display: block; }
+
+/* Quartz-style: folder rows never show the selected/hover pill; only file rows do. */
+.nav-view-outer .tree-item-self.mod-collapsible:hover,
+.nav-view-outer .tree-item-self.mod-collapsible.mod-active,
+.nav-view-outer .tree-item-self.mod-collapsible.mod-active:hover {
+  background: transparent !important;
+  background-color: transparent !important;
+  border-radius: 0 !important;
+  corner-shape: initial !important;
+  box-shadow: none !important;
+  border-left: none !important;
+}

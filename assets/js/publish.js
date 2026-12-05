@@ -1,4 +1,5 @@
-/* Publish front-end: theme, navigation, mobile drawer, callouts and search.
+/* Publish front-end: theme, navigation, mobile drawer, callouts, search and
+   SPA-style page switching (no full reload -> no white/theme flash).
    Class names follow the Obsidian Publish reference site so the scraped CSS
    applies without modification. */
 (function () {
@@ -9,6 +10,15 @@
   var ROOT = window.__PB_ROOT__ || "./"
   var DATA = window.__PB_SEARCH__ || []
   var CURRENT = window.__PB_PAGE__ || ""
+
+  // A relative favicon href gets re-resolved against the new document URL after
+  // pushState, producing 404s (and a visible icon flash) on deeper pages.
+  $$('link[rel="icon"]').forEach(function (l) {
+    var h = l.getAttribute("href")
+    if (h && !/^(?:[a-z][a-z0-9+.-]*:|\/)/i.test(h)) {
+      try { l.setAttribute("href", new URL(h, location.href).href) } catch (e) {}
+    }
+  })
 
   function esc(s) {
     return String(s == null ? "" : s)
@@ -49,11 +59,13 @@
       if (icon) icon.classList.remove("is-collapsed")
     }
   })
-  // also expand by permalink prefix (active marker may live on a child link)
+  // expand every folder on the current page's URL path (any depth)
   if (CURRENT && CURRENT !== "/") {
-    var group = CURRENT.split("/")[0]
+    var segs = CURRENT.split("/").filter(Boolean)
+    var prefixes = []
+    for (var i = 1; i <= segs.length; i++) prefixes.push(segs.slice(0, i).join("/"))
     $$(".tree-item.is-collapsed > .tree-item-self.mod-collapsible").forEach(function (self) {
-      if (self.getAttribute("data-path") === group) {
+      if (prefixes.indexOf(self.getAttribute("data-path") || "") >= 0) {
         var item = self.parentElement
         item.classList.remove("is-collapsed")
         var icon = self.querySelector(".collapse-icon")
@@ -64,11 +76,15 @@
   document.addEventListener("click", function (e) {
     var self = e.target.closest && e.target.closest(".tree-item-self.mod-collapsible")
     if (!self) return
+    var icon = e.target.closest(".collapse-icon")
+    var link = self.querySelector(".tree-item-inner a")
+    // Quartz-style folders: only the arrow toggles; the name opens index.md.
+    if (link && !icon) return
     if (e.target.closest("a")) return
     var item = self.parentElement
     var collapsed = item.classList.toggle("is-collapsed")
-    var icon = self.querySelector(".collapse-icon")
-    if (icon) icon.classList.toggle("is-collapsed", collapsed)
+    var fold = self.querySelector(".collapse-icon")
+    if (fold) fold.classList.toggle("is-collapsed", collapsed)
   })
 
   /* ---------------- mobile drawer ---------------- */
@@ -100,7 +116,7 @@
   var results = null
   var selected = 0
 
-  function href(item) { return ROOT + item.url }
+  function href(item) { return pbRoot() + item.url }
 
   function score(item, q) {
     var t = (item.title || "").toLowerCase()
@@ -198,7 +214,7 @@
     $$(".suggestion-item", results).forEach(function (el, i) {
       el.addEventListener("mousedown", function (e) {
         e.preventDefault()
-        location.href = el.getAttribute("data-href")
+        go(el.getAttribute("data-href"))
       })
       el.addEventListener("mouseenter", function () {
         selected = i
@@ -217,11 +233,155 @@
       if (e.key === "ArrowDown") { e.preventDefault(); selected = Math.min(items.length - 1, selected + 1); markSelected() }
       else if (e.key === "ArrowUp") { e.preventDefault(); selected = Math.max(0, selected - 1); markSelected() }
       else if (e.key === "Escape") { close(); input.blur() }
-      else if (e.key === "Enter" && items[selected]) { location.href = items[selected].getAttribute("data-href") }
+      else if (e.key === "Enter" && items[selected]) { go(items[selected].getAttribute("data-href")) }
     })
     document.addEventListener("click", function (e) {
       if (results && e.target && !results.contains(e.target) && e.target !== input) close()
     })
     window.addEventListener("resize", position)
+  }
+
+  /* ---------------- SPA navigation ----------------
+     Obsidian Publish / Quartz switch pages without a document reload. A full
+     reload is what caused the white flash, the theme toggle re-animating and
+     the folder tree collapsing then re-expanding on every click. */
+  function pbRoot() { return window.__PB_ROOT__ || ROOT || "./" }
+
+  function isLocalLink(a) {
+    if (!a || a.target === "_blank" || a.hasAttribute("download")) return false
+    var h = a.getAttribute("href")
+    if (!h || h.charAt(0) === "#") return false
+    if (/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(h)) return false
+    var u
+    try { u = new URL(a.href, location.href) } catch (e) { return false }
+    return u.origin === location.origin
+  }
+
+  function readBoot(doc) {
+    var scripts = doc.querySelectorAll("script")
+    for (var i = 0; i < scripts.length; i++) {
+      var t = scripts[i].textContent || ""
+      if (t.indexOf("__PB_ROOT__") < 0) continue
+      var r = /__PB_ROOT__\s*=\s*("(?:[^"\\]|\\.)*")/.exec(t)
+      var p = /__PB_PAGE__\s*=\s*("(?:[^"\\]|\\.)*")/.exec(t)
+      if (r) { try { window.__PB_ROOT__ = JSON.parse(r[1]) } catch (e) {} }
+      if (p) { try { window.__PB_PAGE__ = JSON.parse(p[1]) } catch (e) {} }
+      return
+    }
+  }
+
+  function setNavActive(permalink) {
+    $$(".nav-view .tree-item-self").forEach(function (self) {
+      self.classList.toggle("mod-active", self.getAttribute("data-path") === permalink)
+    })
+  }
+
+  function expandFor(permalink) {
+    if (!permalink || permalink === "/") return
+    var segs = String(permalink).split("/").filter(Boolean)
+    var prefixes = []
+    for (var i = 1; i <= segs.length; i++) prefixes.push(segs.slice(0, i).join("/"))
+    $$(".tree-item.is-collapsed > .tree-item-self.mod-collapsible").forEach(function (self) {
+      if (prefixes.indexOf(self.getAttribute("data-path") || "") < 0) return
+      self.parentElement.classList.remove("is-collapsed")
+      var icon = self.querySelector(".collapse-icon")
+      if (icon) icon.classList.remove("is-collapsed")
+    })
+  }
+
+  function resetScroll() {
+    var c = $(".site-body-center-column")
+    if (c && c.scrollTop) c.scrollTop = 0
+    var v = $(".markdown-preview-view")
+    if (v && v.scrollTop) v.scrollTop = 0
+    try { window.scrollTo(0, 0) } catch (e) {}
+  }
+
+  var navigating = false
+  async function navigate(url, push) {
+    if (navigating) return
+    navigating = true
+    var html
+    try {
+      var res = await fetch(url, { credentials: "same-origin" })
+      if (!res.ok) throw new Error(String(res.status))
+      html = await res.text()
+    } catch (e) {
+      navigating = false
+      location.href = url
+      return
+    }
+    var doc = new DOMParser().parseFromString(html, "text/html")
+    var nextMain = doc.querySelector(".render-container-inner")
+    var curMain = $(".render-container-inner")
+    if (!nextMain || !curMain) { navigating = false; location.href = url; return }
+
+    readBoot(doc)
+    document.title = doc.title
+    curMain.innerHTML = nextMain.innerHTML
+
+    // Rebuild only the outline. The graph canvas DOM stays alive, so the graph
+    // never re-mounts and never flashes on navigation.
+    var nextOutline = doc.querySelector(".outline-view-outer")
+    var curOutline = $(".outline-view-outer")
+    if (nextOutline) {
+      if (curOutline) curOutline.outerHTML = nextOutline.outerHTML
+      else {
+        var right = $(".site-body-right-column-inner")
+        if (right) right.appendChild(nextOutline)
+      }
+    } else if (curOutline) curOutline.remove()
+
+    // Fixed chrome carries relative hrefs built for the first loaded page.
+    // Rebuild the nav for the new depth and restore open folders so nothing
+    // collapses/expands visually during the switch.
+    var openPaths = []
+    $$(".nav-view .tree-item:not(.is-collapsed) > .tree-item-self.mod-collapsible").forEach(function (self) {
+      var dp = self.getAttribute("data-path")
+      if (dp) openPaths.push(dp)
+    })
+    var nextNav = doc.querySelector(".nav-view")
+    var curNav = $(".nav-view")
+    if (nextNav && curNav) curNav.innerHTML = nextNav.innerHTML
+    $$(".site-body-left-column-site-name, .site-header-text").forEach(function (a) {
+      a.setAttribute("href", pbRoot())
+    })
+    openPaths.forEach(function (dp) {
+      $$(".nav-view .tree-item.is-collapsed > .tree-item-self.mod-collapsible").forEach(function (self) {
+        if (self.getAttribute("data-path") !== dp) return
+        self.parentElement.classList.remove("is-collapsed")
+        var ic = self.querySelector(".collapse-icon")
+        if (ic) ic.classList.remove("is-collapsed")
+      })
+    })
+
+    var permalink = window.__PB_PAGE__ || ""
+    setNavActive(permalink)
+    expandFor(permalink)
+    if (window.__PB_GRAPH_SETPAGE__) window.__PB_GRAPH_SETPAGE__(permalink)
+    $$(".popover.hover-popover").forEach(function (p) { p.remove() })
+    close()
+    if (push) { try { history.pushState({ pb: true }, "", url) } catch (e) {} }
+    resetScroll()
+    document.dispatchEvent(new CustomEvent("pb:navigate"))
+    navigating = false
+  }
+
+  function go(url) {
+    if (location.protocol === "file:") { location.href = url; return }
+    try { url = new URL(url, location.href).href } catch (e) {}
+    navigate(url, true)
+  }
+  window.__PB_NAVIGATE__ = go
+
+  if (location.protocol !== "file:") {
+    document.addEventListener("click", function (e) {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+      var a = e.target.closest && e.target.closest("a[href]")
+      if (!a || !isLocalLink(a)) return
+      e.preventDefault()
+      go(a.href)
+    })
+    window.addEventListener("popstate", function () { navigate(location.href, false) })
   }
 })()
