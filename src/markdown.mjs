@@ -142,6 +142,25 @@ function walkMdast(node, ctx) {
   node.children = out
 }
 
+function remarkObsidianMath() {
+  return (tree, file) => {
+    const source = String(file)
+    visit(tree, ["math", "inlineMath"], (node) => {
+      // Preserve punctuation used as text in Obsidian formulas when KaTeX
+      // would otherwise interpret it as an unsupported math symbol.
+      node.value = node.value.replace(/[～—]/gu, (char) => "\\text{" + char + "}")
+      const rendered = node.type === "math" ? node.data.hChildren[0].children[0] : node.data.hChildren[0]
+      rendered.value = node.value
+      if (node.type !== "inlineMath") return
+      const offset = node.position?.start.offset
+      // remark-math accepts double-dollar delimiters inside paragraphs, but
+      // assigns them inline mode. Obsidian uses double dollars for display math.
+      if (offset == null || !source.startsWith("$$", offset) || source[offset + 2] === "$") return
+      node.data.hProperties.className = ["language-math", "math-display"]
+    })
+  }
+}
+
 function remarkObsidian(ctx) {
   // unified calls plugin attachers with no tree; return the actual transformer.
   return () => (tree) => walkMdast(tree, ctx)
@@ -436,13 +455,14 @@ export function compilePage(page, site) {
     .use(remarkParse)
     .use(remarkGfm)
     .use(remarkMath)
+    .use(remarkObsidianMath)
     .use(remarkObsidian(ctx))
     .use(remarkRehype, { allowDangerousHtml: true })
     .use(rehypeKatex)
     .use(rehypeHighlight, { detect: false, ignoreMissing: true })
     .use(rehypeObsidian(ctx))
 
-  const tree = processor.runSync(processor.parse(page.body))
+  const tree = processor.runSync(processor.parse(page.body), page.body)
   const html = toHtml(tree, { allowDangerousHtml: true })
   const plainText = toText(tree).replace(/\s+/g, " ").trim()
   // Hover preview shows the complete rendered page body (scrollable), not a
