@@ -41,6 +41,8 @@ function pruneStalePages(dir, keep) {
 
 export async function build(cfg) {
   const started = Date.now()
+  // One version per build busts browser/CDN caches for CSS, JS and data.
+  cfg.assetVersion = Date.now().toString(36)
   // Write in place instead of wiping the output tree: bulk recursive deletes are
   // blocked in some sandboxed environments, and every generated file is overwritten.
   fs.mkdirSync(cfg.outputDir, { recursive: true })

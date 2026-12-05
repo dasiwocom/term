@@ -109,11 +109,6 @@
     var added = true;
     // jump 1: neighbours from global adjacency
     Object.keys(adj[center] || {}).forEach(function (n) { if (hasNode(n)) res[n] = 1; });
-    // Isolated notes (no links in either direction) are still nodes, shown
-    // as small background dots instead of being filtered out entirely.
-    Object.keys(allNodes).forEach(function (id) {
-      if (!adj[id] || !Object.keys(adj[id]).length) res[id] = 1;
-    });
     return res;
   }
 
@@ -121,20 +116,17 @@
     var center = currentId();
     var keep;
     var weights = {};
-    var wide = false;
     if (mode === 'global') {
+      // Every note is a node, isolated ones included. Give isolated notes the
+      // same size floor as a lightly-linked note: they look like ordinary
+      // graph nodes, they simply have no edges.
       keep = {};
-      Object.keys(allNodes).forEach(function (k) { keep[k] = 1; weights[k] = (adj[k] ? Object.keys(adj[k]).length : 0); });
+      Object.keys(allNodes).forEach(function (k) { keep[k] = 1; weights[k] = Math.max(4, adj[k] ? Object.keys(adj[k]).length : 0); });
     } else {
+      // Local graph: current note + one jump. No wikilinks -> exactly 1 node.
       keep = localGraph(center);
-      // A vault with no links at all needs the stable whole-vault layout;
-      // linked vaults keep their compact per-page cluster.
-      wide = noLinks;
       weights[center] = 30;
-      var near = adj[center] || {};
-      Object.keys(keep).forEach(function (k) {
-        if (k !== center) weights[k] = near[k] ? 15 : 4;
-      });
+      Object.keys(keep).forEach(function (k) { if (k !== center) weights[k] = 15; });
     }
     var ids = Object.keys(keep).filter(function (k) { return hasNode(k); });
     var edges = [];
@@ -142,7 +134,7 @@
       var e = allLinks[i];
       if (keep[e[0]] && keep[e[1]]) edges.push([e[0], e[1]]);
     }
-    return { ids: ids, edges: edges, weights: weights, center: center, mode: mode, wide: wide };
+    return { ids: ids, edges: edges, weights: weights, center: center, mode: mode };
   }
 
   /* ---------- label ---------- */
@@ -298,7 +290,7 @@
     if (!data.ids.length) { this.nodes = []; this.links = []; return; }
     this.center = data.center;
     this.noLinks = noLinks;
-    var isGlobalSeeded = (this.mode === 'global' || data.wide) && Object.keys(globalPositions).length > 0;
+    var isGlobalSeeded = this.mode === 'global' && Object.keys(globalPositions).length > 0;
     var seeds = isGlobalSeeded ? normalizedGlobal() : localSeeds(data.ids, data.center);
     this.nodes = data.ids.map(function (id, i) {
       var xy = seeds[id] || (Array.isArray(allNodes[id]) ? allNodes[id] : null);
@@ -357,25 +349,20 @@
       // ~19px and neighbours ~13px, a touch larger than the flat old cap.
       this.nodeSizeMult = 0.8; this.fontScale = 1.05;
     }
-    // In a crowded panel only the current note and its neighbours keep a
-    // label; isolated dots are named by the hover tooltip.
+    // The global graph names EVERY node (isolated ones included). Only a
+    // crowded local panel trims labels to the current note + neighbours.
     this.labelIds = null;
-    if (data.ids.length > 12) {
+    if (this.mode !== 'global' && data.ids.length > 12) {
       this.labelIds = {};
       this.labelIds[data.center] = 1;
       Object.keys(adj[data.center] || {}).forEach(function (k) { self.labelIds[k] = 1; });
-    }
-    if (data.wide) {
-      this.nodeSizeMult = 1.2;
-      this.fontScale = 0.85;
     }
     this.readColors();
     if (resets !== false) {
       this.scale = 1; this.targetScale = 1;
       this.panX = this.w * this.dpr / 2; this.panY = this.h * this.dpr / 2;
       this._panned = true;
-      if (data.wide) this.fitPanel();
-      else if (isGlobalSeeded) this.fitGlobal();
+      if (isGlobalSeeded) this.fitGlobal();
       else if (this.mode === 'local') this.fitInline();
       else this.fit();
     }

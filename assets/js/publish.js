@@ -370,6 +370,8 @@
   function go(url) {
     if (location.protocol === "file:") { location.href = url; return }
     try { url = new URL(url, location.href).href } catch (e) {}
+    // Mobile: tapping any nav entry closes the drawer so the page is visible.
+    if (container) container.classList.remove("is-left-column-open")
     navigate(url, true)
   }
   window.__PB_NAVIGATE__ = go

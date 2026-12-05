@@ -19,6 +19,20 @@
 
 a.internal-link.is-unresolved { opacity: 0.5; }
 
+/* Body wikilinks: paint the text in the underline's accent colour (thesaurus).
+   currentColor keeps the underline identical to the text in any theme. */
+.markdown-rendered a.internal-link,
+.markdown-rendered a.internal-link:visited {
+  color: var(--text-accent, #8a5cf5) !important;
+  text-decoration-color: currentColor !important;
+}
+@media (hover: hover) {
+  .markdown-rendered a.internal-link:hover {
+    color: var(--text-accent-hover, var(--text-accent, #8a5cf5)) !important;
+    text-decoration-color: currentColor !important;
+  }
+}
+
 mark[data-highlight] {
   background-color: var(--text-highlight-bg, rgba(255, 235, 0, 0.45));
   color: inherit;

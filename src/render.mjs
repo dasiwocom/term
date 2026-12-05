@@ -75,6 +75,7 @@ function buildOutline(headings) {
 
 export function renderPage(page, site, bodyHtml, cfg) {
   const r = page.rootRel
+  const v = cfg.assetVersion ? "?v=" + cfg.assetVersion : ""
   const theme = cfg.defaultTheme === "dark" ? "theme-dark" : "theme-light"
   const cssclasses = Array.isArray(page.frontmatter.cssclasses)
     ? page.frontmatter.cssclasses.join(" ")
@@ -84,12 +85,12 @@ export function renderPage(page, site, bodyHtml, cfg) {
   const outline = cfg.showOutline ? buildOutline(page.headings) : ""
   const graphHtml = cfg.showGraph ? GRAPH_HTML : ""
   const scripts = [
-    `<script src="${r}data/search.js"></script>`,
-    cfg.hoverPreview ? `<script src="${r}data/previews.js"></script>` : "",
-    cfg.showGraph ? `<script src="${r}data/graph.js"></script>` : "",
-    `<script src="${r}assets/js/publish.js"></script>`,
-    cfg.hoverPreview ? `<script src="${r}assets/js/hover-preview.js"></script>` : "",
-    cfg.showGraph ? `<script src="${r}assets/js/graph.js"></script>` : "",
+    `<script src="${r}data/search.js${v}"></script>`,
+    cfg.hoverPreview ? `<script src="${r}data/previews.js${v}"></script>` : "",
+    cfg.showGraph ? `<script src="${r}data/graph.js${v}"></script>` : "",
+    `<script src="${r}assets/js/publish.js${v}"></script>`,
+    cfg.hoverPreview ? `<script src="${r}assets/js/hover-preview.js${v}"></script>` : "",
+    cfg.showGraph ? `<script src="${r}assets/js/graph.js${v}"></script>` : "",
   ].filter(Boolean).join("\n")
 
   const fm = page.yaml
@@ -103,10 +104,10 @@ export function renderPage(page, site, bodyHtml, cfg) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escapeHtml(page.title === cfg.siteName ? cfg.siteName : `${page.title} - ${cfg.siteName}`)}</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="${r}assets/css/app.css">
-<link rel="stylesheet" href="${r}assets/css/publish.css">
-<link rel="stylesheet" href="${r}assets/katex/katex.min.css">
-<link rel="stylesheet" href="${r}assets/css/publish-site.css">
+<link rel="stylesheet" href="${r}assets/css/app.css${v}">
+<link rel="stylesheet" href="${r}assets/css/publish.css${v}">
+<link rel="stylesheet" href="${r}assets/katex/katex.min.css${v}">
+<link rel="stylesheet" href="${r}assets/css/publish-site.css${v}">
 </head>
 <body class="styled-scrollbars ${theme}">
 <script>try{var t=localStorage.getItem("publish-theme");if(t==="dark"||t==="light"){document.body.className=document.body.className.replace(/theme-(dark|light)/,"theme-"+t)}}catch(e){}</script>
