@@ -31,8 +31,10 @@
       minX = Math.min(minX, p[0]); maxX = Math.max(maxX, p[0]);
       minY = Math.min(minY, p[1]); maxY = Math.max(maxY, p[1]);
     });
-    var sx = GLOBAL_BOX.w / Math.max(1, maxX - minX);
-    var sy = GLOBAL_BOX.h / Math.max(1, maxY - minY);
+    // Allow dense graphs room to separate under the collision force.
+    var spread = 210 * Math.sqrt(Math.max(0, ids.length - 100));
+    var sx = Math.max(GLOBAL_BOX.w, spread) / Math.max(1, maxX - minX);
+    var sy = Math.max(GLOBAL_BOX.h, spread) / Math.max(1, maxY - minY);
     var cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
     globalSeeds = {};
     ids.forEach(function (k) {
@@ -160,7 +162,7 @@
     this.nodes = nodes;
     this.alpha = alpha;
     this.alphaTarget = 0;
-    this.enabled = nodes.length > 1 && nodes.length <= 180;
+    this.enabled = nodes.length > 1;
     this.running = this.enabled && alpha > MIN_ALPHA;
     var counts = new Map(nodes.map(function (node) { return [node, 0]; }));
     links.forEach(function (edge) {
@@ -656,9 +658,14 @@
       if (!self.highlightOpacity) self.highlightNode = null;
       if (self.sim && self.sim.running) {
         self.simElapsed += dt;
+        var simulationDeadline = performance.now() + 5;
         while (self.simElapsed >= STEP_MS && self.sim.running) {
           self.sim.step();
           self.simElapsed -= STEP_MS;
+          if (performance.now() >= simulationDeadline) {
+            self.simElapsed = Math.min(self.simElapsed, STEP_MS);
+            break;
+          }
         }
         busy = self.sim.running || busy;
       }
