@@ -108,6 +108,14 @@ mark[data-highlight] {
   text-decoration: none;
 }
 .site-header .clickable-icon { order: 2; margin-left: auto; margin-right: 4px; }
+/* Keep the site name above the directory, just drop the image lockup. */
+.site-body-left-column-site-name {
+  display: block !important;
+  font-size: 22px;
+  line-height: 1.2;
+  text-align: center;
+  padding: 6px 0 18px;
+}
 
 /* ---- hover preview: independent scrolling, no page freeze ---- */
 .popover.hover-popover .markdown-embed { overscroll-behavior: auto; scrollbar-width: thin; }
