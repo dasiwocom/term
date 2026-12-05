@@ -46,6 +46,11 @@ export async function build(cfg) {
   fs.mkdirSync(cfg.outputDir, { recursive: true })
   // GitHub Pages: serve the static output verbatim (no Jekyll processing).
   fs.writeFileSync(path.join(cfg.outputDir, ".nojekyll"), "", "utf8")
+  // A workflow-based Pages deploy must ship CNAME in the published artifact,
+  // otherwise the custom domain binding can be dropped by a later deploy.
+  if (cfg.cname) {
+    fs.writeFileSync(path.join(cfg.outputDir, "CNAME"), `${cfg.cname}\n`, "utf8")
+  }
 
   const site = await collect(cfg)
   if (!site.pages.length) throw new Error(`no markdown files found in ${cfg.contentDir}`)

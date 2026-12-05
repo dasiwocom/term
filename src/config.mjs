@@ -13,6 +13,7 @@ export const DEFAULTS = {
   showGraph: true,
   hoverPreview: true,
   languageSwitcher: false, // removed on purpose, kept for config compatibility
+  cname: "", // optional custom domain; written to public/CNAME on every build
 }
 
 export function loadConfig(root, overrides = {}) {
