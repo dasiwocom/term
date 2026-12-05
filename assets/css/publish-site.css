@@ -138,3 +138,8 @@ mark[data-highlight] {
   box-shadow: none !important;
   border-left: none !important;
 }
+
+/* ---- mobile: drop the duplicate site name inside the drawer; header keeps it ---- */
+@media (max-width: 750px) {
+  .site-body-left-column-site-name { display: none !important; }
+}
