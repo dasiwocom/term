@@ -17,6 +17,20 @@
 }
 .tree-item-self.is-clickable { cursor: pointer; }
 
+/* Match the link hit area to the row's hover area. */
+:is(.nav-view, .outline-view) .tree-item-self.is-clickable {
+  position: relative;
+}
+:is(.nav-view, .outline-view) .tree-item-self > .tree-item-inner > a.internal-link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.nav-view .tree-item-self.mod-collapsible > .collapse-icon {
+  position: relative;
+  z-index: 1;
+}
+
 a.internal-link.is-unresolved { opacity: 0.5; }
 
 /* Body wikilinks: paint the text in the underline's accent colour (thesaurus).
