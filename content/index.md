@@ -1,5 +1,5 @@
 ---
-title: 概念词条
+title: 机械百科
 aliases:
 tags:
 description:
