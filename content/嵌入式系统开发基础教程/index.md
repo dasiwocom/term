@@ -9,6 +9,8 @@ permalink: fundamentals-of-embedded-systems-development
 
 32 
 - stm32芯片命名规则：产品系列，产品类型，子系列，引脚数，闪存容量，封装，温度范围
+49
+- ARM指令集是什么，完整地处理数据需要包括的六个指令
 56 
 - stm32三种不同的时钟源分别是什么，作用，这些设备的二级时钟源是什么。
 75
