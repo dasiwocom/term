@@ -441,6 +441,45 @@ function rehypeObsidian(ctx) {
   }
 }
 
+/* ------------------------------------------------------------------ *
+ * source pass: match Obsidian's handling of bare number lines
+ * ------------------------------------------------------------------ */
+
+// Obsidian treats a bare number line right after a list item as a separate
+// paragraph. CommonMark folds it into the list item as a lazy continuation,
+// so the published page shows "item 49" instead. Insert blank lines around
+// such numbers to keep the site in sync with what Obsidian shows.
+function normalizeLazyNumberLines(src) {
+  const lines = String(src).split("\n")
+  const out = []
+  let fence = null
+  const isList = (line) => /^\s*(?:[-*+]|\d+[.)])\s+/.test(line)
+  const isNumber = (line) => /^\s*\d+\s*$/.test(line)
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]
+    const fenceMatch = /^\s*(`{3,}|~{3,})/.exec(line)
+    if (fenceMatch) {
+      if (!fence) fence = fenceMatch[1][0]
+      else if (fenceMatch[1][0] === fence) fence = null
+      out.push(line)
+      continue
+    }
+    if (!fence && isNumber(line)) {
+      const prev = out[out.length - 1]
+      if (prev !== undefined && isList(prev)) {
+        if (prev.trim() !== "") out.push("")
+        out.push(line.trim())
+        const next = lines[i + 1]
+        if (next !== undefined && next.trim() !== "" && isList(next)) out.push("")
+        continue
+      }
+    }
+    out.push(line)
+  }
+  return out.join("\n")
+}
+
 /* ------------------------------------------------------------------ */
 
 export function compilePage(page, site) {
@@ -462,7 +501,8 @@ export function compilePage(page, site) {
     .use(rehypeHighlight, { detect: false, ignoreMissing: true })
     .use(rehypeObsidian(ctx))
 
-  const tree = processor.runSync(processor.parse(page.body), page.body)
+  const source = normalizeLazyNumberLines(page.body)
+  const tree = processor.runSync(processor.parse(source), source)
   const html = toHtml(tree, { allowDangerousHtml: true })
   const plainText = toText(tree).replace(/\s+/g, " ").trim()
   // Hover preview shows the complete rendered page body (scrollable), not a
